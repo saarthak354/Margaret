@@ -1,4 +1,5 @@
 """Adapted from VoiceBrief guest_jobs. One process, no persistent transcripts."""
+
 import secrets
 import threading
 import time
@@ -10,7 +11,7 @@ from .config import SESSION_TTL_SECONDS
 
 @dataclass(frozen=True)
 class Turn:
-    speaker: Literal["student", "margaret"]
+    speaker: Literal["student", "margaret", "assistant"]
     text: str
 
 
@@ -55,13 +56,16 @@ class SessionStore:
             return self._get(key).turns
 
     def append(self, key: str, turn: Turn, version: int):
+        self.extend(key, (turn,), version)
+
+    def extend(self, key: str, turns: tuple[Turn, ...], version: int):
         with self.lock:
             session = self._get(key)
             if len(session.turns) != version:
                 raise ValueError("Stale session version.")
-            if version >= 100:
+            if version + len(turns) > 101:
                 raise ValueError("Turn limit reached.")
-            session.turns += (turn,)
+            session.turns += turns
             session.expires = self.clock() + self.ttl
 
     def delete(self, key: str):
