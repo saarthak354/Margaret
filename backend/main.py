@@ -1,7 +1,10 @@
 """Same-origin local practice app. Never persist recordings or transcripts."""
 
+import asyncio
+import logging
 import re
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Response, UploadFile
@@ -17,7 +20,24 @@ from .sessions import SessionStore, Turn
 from .voice import VOICE, speak
 from .whisper_model import recognize
 
-app = FastAPI(title="Margaret", version="0.2.0")
+
+@asynccontextmanager
+async def lifespan(app):
+    from .monitor import preload, shutdown
+
+    try:
+        try:
+            await asyncio.to_thread(preload)
+        except Exception:  # noqa: BLE001 - optional model must not disable offline page
+            logging.getLogger(__name__).warning(
+                "Moonshine preload unavailable. Check setup_live.py; offline practice remains available."
+            )
+        yield
+    finally:
+        await asyncio.to_thread(shutdown)
+
+
+app = FastAPI(title="Margaret", version="0.2.0", lifespan=lifespan)
 app.include_router(router)
 store = SessionStore()
 

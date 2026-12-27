@@ -1,10 +1,15 @@
-"""One Moonshine stream per room. Call its methods on a single worker thread."""
+"""One shared model per process, with isolated room streams and serialized calls."""
 
+import os
 import re
 from collections import deque
+from functools import wraps
 from pathlib import Path
+from threading import RLock
 
 import numpy as np
+
+from .vocabulary import KEYTERM_BOOST, KEYTERMS
 
 ROOT = Path(__file__).resolve().parents[1] / "models/moonshine"
 
@@ -107,9 +112,56 @@ def location():
     )
 
 
-class Monitor:
-    def __init__(self):
+_lock = RLock()
+_model = None
+_streams = set()
+
+
+def serialized(method):
+    @wraps(method)
+    def call(*args, **kwargs):
+        with _lock:
+            return method(*args, **kwargs)
+
+    return call
+
+
+@serialized
+def preload():
+    global _model
+    if _model is None:
         from moonshine_voice import ModelArch, Transcriber
+
+        path = location()
+        if path is None:
+            raise RuntimeError("Run setup_live.py to install Moonshine.")
+        # Set once on the shared model. Never change a vocabulary per room.
+        hints = os.getenv("MOONSHINE_VOCABULARY_HINTS", "1") != "0"
+        options = (
+            {"keyterms": ",".join(KEYTERMS), "keyterm_boost": KEYTERM_BOOST}
+            if hints
+            else None
+        )
+        _model = Transcriber(
+            path, ModelArch.MEDIUM_STREAMING, update_interval=0.25, options=options
+        )
+    return _model
+
+
+@serialized
+def shutdown():
+    global _model
+    for stream in tuple(_streams):
+        stream.close()
+    _streams.clear()
+    if _model is not None:
+        _model.close()
+        _model = None
+
+
+class Monitor:
+    @serialized
+    def __init__(self):
         from moonshine_voice.transcriber import (
             Error,
             LineCompleted,
@@ -119,10 +171,9 @@ class Monitor:
 
         self.turn = TurnBuffer()
         self.events = []
-        self.model = Transcriber(
-            location(), ModelArch.MEDIUM_STREAMING, update_interval=0.25
-        )
+        self.model = preload()
         self.stream = self.model.create_stream()
+        _streams.add(self.stream)
 
         def receive(event):
             if isinstance(event, Error):
@@ -139,6 +190,7 @@ class Monitor:
         self.stream.add_listener(receive)
         self.stream.start()
 
+    @serialized
     def feed(self, pcm):
         if pcm is None:
             self.stream.stop()
@@ -152,6 +204,7 @@ class Monitor:
         result, self.events = self.events, []
         return result
 
+    @serialized
     def close(self):
         self.stream.close()
-        self.model.close()
+        _streams.discard(self.stream)
