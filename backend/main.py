@@ -12,11 +12,13 @@ from .config import MAX_AUDIO_BYTES
 from .conversation import OPENING, PAUSE, feedback, reply
 from .live import issue, verified_text
 from .preprocessing import InvalidAudio, preprocess_audio
+from .room import router
 from .sessions import SessionStore, Turn
 from .voice import VOICE, speak
 from .whisper_model import recognize
 
 app = FastAPI(title="Margaret", version="0.2.0")
+app.include_router(router)
 store = SessionStore()
 
 

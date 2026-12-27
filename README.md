@@ -86,3 +86,23 @@ Run `python -m pytest -q` after setup. With optional Node 24, run `node --test t
 - [Whisper base.en](https://huggingface.co/Systran/faster-whisper-base.en) via faster-whisper.
 - [Piper Alba](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/alba/medium/MODEL_CARD) by the Piper project, based on [University of Edinburgh speech data](https://datashare.ed.ac.uk/handle/10283/3270), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Generated speech uses an adjusted reading speed.
 - Demo narration and student voice use Piper [LJ Speech](https://keithito.com/LJ-Speech-Dataset/). The fictional portrait was AI-generated. Model weights and runtime packages are downloaded separately.
+
+## Optional Live practice room
+
+The original offline page remains at /. Install the additional dependencies in the same Python environment and download the local English Moonshine Medium Streaming model once.
+
+```sh
+python -m pip install -r requirements-live.txt
+python setup_live.py
+python configure_key.py
+```
+
+Run setup_live.py again if you previously installed Small. The room now requires the Medium Streaming English model. The original Whisper page does not require Moonshine.
+
+The room waits for 1.7 seconds of quiet after short or unfinished fragments. Completed sentences of at least five words can finish after 1.3 seconds, or 1.05 seconds for questions. Resumed speech resets the timer. It keeps showing drafts while you speak. Only completed turns trigger assessment and local dialogue. Gemini Live keeps its 1.7-second automatic detector. At an earlier local boundary the server signals the end of the audio stream and subsequent microphone audio reopens it. Longer pauses can still separate turns. Use the break button to stop immediately, including when speech recognition misses a request.
+
+Skip configure_key.py to use local Moonshine + Piper only. For cloud use, create a dedicated key in Google AI Studio. Check project billing and quota before use. The hidden prompt stores it in the ignored root .env. Never paste credentials into the frontend, an issue or a source archive. Restart the server after changing .env. On Windows substitute .venv\\Scripts\\python.exe for python. Visit /room.html at 127.0.0.1 or localhost.
+
+With Gemini Live selected, microphone audio is sent to Google while the room is active. A parallel local recogniser supplies the evidence for feedback. Google transcripts are for comparison and may differ. Interruptions depend on Google speech detection. With additional coaching enabled, the local student transcript also goes to Gemini after review. Free tier availability depends on the project and models. Model names and voice can be overridden in .env. If Gemini cannot connect or disconnects, the room switches to Moonshine and Piper, cancels pending playback and disables cloud coaching for the session. A turn in progress may need repeating. Start a new session to reconnect. Only use fictional examples.
+
+A completed distress cue or manual break stops practice and directs the student to a trainer. Speech recognition and rules can miss distress. No person is alerted. The downloadable reflection includes excerpts, so keep it private. The room times out after ten minutes. Run one server worker. Local testing covered macOS Chromium and synthetic input. Windows and Linux require supported Moonshine wheels. The original offline dependencies stay separate.

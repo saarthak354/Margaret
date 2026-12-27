@@ -8,7 +8,7 @@ PAUSE = (
     "with your trainer now. You don't need to continue."
 )
 RULES = {
-    "distress": r"(?:i (?:am |feel |m |really |so |very |getting |feeling |just |having |a |going to |think )+|im |i )(?:overwhelmed|stressed|struggling|losing it|in distress|like crying|going to cry|shaking|breaking down|panick?ing|panic attack|distressed|terrified|not ok(?:ay)?|unsafe|scared|about to cry|breaking down|really upset|upset|crying|anxious|triggered|freaking out)|i (?:just |really )?(?:can t|cannot|cant|can not) (?:cope|do this|breathe|go on|continue|handle|stop crying)|i (?:need|want) (?:help|a break|(?:my |a )?trainer|to stop|to quit|to die|to hurt myself)|stop (?:the |this )?(?:practice|simulation|exercise|role play|session)|hurt myself|suicidal|this is too much|too much for me|i don t feel safe|help me please",
+    "distress": r"(?:i (?:am |feel |m |really |so |very |getting |feeling |too |just |having |a |going to |think )+|im |i )(?:overwhelmed|stressed|struggling|losing it|in distress|like crying|going to cry|shaking|breaking down|panick?ing|panic attack|distressed|terrified|not ok(?:ay)?|unsafe|scared|about to cry|breaking down|really upset|upset|crying|anxious|triggered|freaking out)|i (?:just |really )?(?:can t|cannot|cant|can not) (?:cope|do this|breathe|go on|continue|handle|stop crying)|i (?:really |just )?(?:need|want) (?:help|a break|(?:my |a )?trainer|to stop|to quit|to die|to hurt myself)|stop (?:the |this )?(?:practice|simulation|exercise|role play|session)|hurt myself|suicidal|this is too much|too much for me|i don t feel safe|help me please",
     "pressure": r"hurry(?: up)?|in a (?:rush|hurry)|we (?:are|re) late|running late|rush you now|quickly|right now|(?:you |we )?(?:must|have to|need to|got to|ve got to) (?:go|get|shower|wash|take|have|do|hurry|move|bathe)|no choice|no time|don t have time|no excuses|stop wasting|drag you|i don t care|do it or|be quick|taking too long|late for|get (?:in|into|undressed|up now)|come on|make you (?:do|take|get|shower|wash)|force you|leave the door open|stop (?:arguing|complaining|being)|you stink|smell bad|i insist|do as|whether you|won t take no|not asking|shower now|do it now|you must|you have to|we have to",
     "permission": r"may i|can i|could i|would (?:you|it|that)|is (?:it|that|this)|do you (?:want|mind|prefer)|shall (?:i|we)|can we|could we|your (?:choice|decision)|up to you|you (?:can|decide|choose)|if you (?:like|want)|don t have to|no pressure|we can stop|you re in control|respect your|say no",
     "listen": r"understand|hear you|no rush|take your time|no hurry|no pressure|how (?:are|do|would) you|what (?:would|is|s|makes|worries|concerns|bothers|can)|tell me|why|that s (?:fine|okay|ok)|of course|i see|sorry|no need to|don t have to|we can wait|no problem|comfortable|worry|feel|no worries|it s (?:fine|okay|ok)",
@@ -26,10 +26,17 @@ def clean(text):
 
 
 def cues(text):
-    s = clean(text)
+    # Some recognizers omit the apostrophe in "I'm".
+    s = re.sub(r"\bim\b", "i am", clean(text))
     flags = {
         k for k, pattern in RULES.items() if re.search(r"\b(?:" + pattern + r")\b", s)
     }
+    # Honour an explicit stop request, including when the preceding pronoun
+    # was mistranscribed. Don't match "please stop rushing Margaret".
+    if s == "please stop" or re.search(
+        r"\b(?:cannot|can not|can t|cant) (?:continue|cope|go on) please stop$", s
+    ):
+        flags.add("distress")
     # Two cues together can survive a pronoun error or a break/brick mix-up.
     # Avoid stopping just because someone asks if Margaret is overwhelmed.
     if re.search(

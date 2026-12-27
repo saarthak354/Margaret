@@ -449,3 +449,44 @@ dialog h2 {
   flex: none;
   accent-color: var(--green);
 }
+nav a {
+  color: var(--green);
+  font-weight: 600;
+  font-size: 14px;
+}
+#setup {
+  padding: 10px 0 20px;
+}
+#setup label {
+  display: block;
+  margin-top: 14px;
+  font-size: 14px;
+}
+#setup input {
+  height: 16px;
+  width: 16px;
+  vertical-align: middle;
+  accent-color: var(--green);
+}
+#break {
+  color: #94352d;
+}
+#controls > #talk {
+  width: 100%;
+}
+#chat article {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  nav {
+    gap: 4px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  nav a,
+  #help {
+    font-size: 12px;
+    padding: 3px;
+  }
+}
